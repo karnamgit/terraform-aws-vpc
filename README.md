@@ -10,6 +10,24 @@ Configure AWS credentials in the Terrakube execution environment, preferably thr
 
 Run a plan first. The example leaves NAT gateways disabled to avoid hourly and data-processing charges. Private subnets therefore have no outbound internet route. Enable NAT only when private-subnet egress is needed; one NAT gateway is created when `single_nat_gateway` is true, or one per public-subnet AZ otherwise. A Plan does not create AWS resources; applying it does.
 
+## GitHub Actions to Terrakube
+
+`.github/workflows/terrakube.yml` runs formatting and validation on pushes to `main` and on manual dispatch. After validation, it queues a **Plan** in Terrakube; it never applies infrastructure.
+
+The validation job uses a GitHub-hosted runner. The trigger job uses a repository-scoped GitHub Actions self-hosted runner on the Mac that can reach the local Minikube cluster. Keep `minikube tunnel` running while the trigger job runs. Restrict write access to this repository and protect `main`, because a self-hosted runner can access the local machine and Terrakube.
+
+Create a Terrakube workspace for this repository in the target organization, with source branch `main` and working directory `examples/terrakube`. Configure AWS credentials securely in Terrakube itself. Add these repository Actions secrets:
+
+| Secret | Value |
+| --- | --- |
+| `TERRAKUBE_API_URL` | `http://terrakube-api.localhost` for this local Minikube setup |
+| `TERRAKUBE_API_TOKEN` | A Terrakube personal access token allowed to create runs in the workspace |
+| `TERRAKUBE_ORGANIZATION_ID` | ID of the organization containing the workspace |
+| `TERRAKUBE_WORKSPACE_ID` | ID of the VPC workspace |
+| `TERRAKUBE_PLAN_TEMPLATE_ID` | ID of the Terrakube Plan template to use |
+
+Also add the repository Actions variable `TERRAKUBE_TRIGGER_ENABLED` with value `true` after the self-hosted runner and secrets are configured. Until then, pushes still validate the module and example but skip the trigger job instead of leaving it queued for a missing runner. Once enabled, pushes to `main` call the Terrakube job API after validation. If the repository is later connected to a publicly reachable Terrakube deployment, update `TERRAKUBE_API_URL` accordingly; a GitHub-hosted runner cannot reach the local `.localhost` address.
+
 ## Use the published module
 
 From a separate Terrakube workspace repository, call this module with a tagged Git reference:
